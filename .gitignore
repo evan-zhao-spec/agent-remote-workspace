@@ -1,0 +1,13 @@
+# 隐私与密钥：任何时候都不要提交
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+.ssh/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+node_modules/
