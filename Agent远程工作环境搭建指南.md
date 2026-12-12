@@ -550,7 +550,13 @@ ALL_PROXY=socks5://100.64.0.1:1080
 NO_PROXY=localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,100.64.0.0/10,.tailscale.com,tailscale.com,.ts.net,ts.net
 ```
 
-保存即生效（下次 SSH 连接自动加载），不用重启服务。想让自己手动 ssh 时也默认带代理，可以把同样四行加 `export` 再写一份进 `~/.bashrc`，两边保持一致。
+保存即生效（下次 SSH 连接自动加载），不用重启服务。
+
+**只写这一个地方。** 不要再往 `~/.bashrc`、`~/.profile` 里写一份，看起来是「双保险」，实际是埋雷：登录时 PAM 先读 `/etc/environment`，随后 login shell 又执行 profile 里的 `export`，**后写的把先写的覆盖掉**。以后你在 `/etc/environment` 里加域名会不生效，而 `cat` 文件明明是对的——这个现象能坑掉一整个下午。已在两个文件里写过的，用 `sed` 注释掉，只留 `/etc/environment`：
+
+```bash
+sed -i '/^export NO_PROXY=/s/^/# /' ~/.bashrc ~/.profile
+```
 
 **⚠️ NO_PROXY 那一长串一段都不能少**：`100.64.0.0/10` 排除虚拟网段（否则自己代理自己）；内网三段避免局域网被绕出去；**最隐蔽的是 `.tailscale.com` / `.ts.net`**——漏了它，Tailscale 连控制服务器的请求会被代理截走，而代理又要靠 Tailscale 隧道才能到达，**循环依赖**。不立刻报错，只是偶尔重连、ping 变慢，极难排查。配完按 7.4 验证 `tailscale netcheck` 输出里没有 `using proxy`。
 
@@ -779,6 +785,7 @@ curl ipinfo.io
 | 已升级但首尔还是灰的 | 浏览器缓存旧状态 | 退出重新登录（2.3） |
 | `403 Incomplete AWS registration` | 身份验证没走完 | 等几小时到 1 个工作日，超两天开工单 |
 | Orca 找不到 agent | `~/.local/bin` 不在非交互 PATH | 做软链接（6.2） |
+| 改了 `/etc/environment` 却毫无效果，`env` 里还是旧值 | `~/.bashrc` / `~/.profile` 里有重复的 `export NO_PROXY`，登录后覆盖了 PAM 读到的值 | `grep -rn "值里的特征串" /etc /home` 定位，注释掉 profile 里的重复定义（6.3） |
 | agent 起来了连不上模型 / `ssh host 'env \| grep proxy'` 为空 | 非交互 shell 没加载代理变量 | 写 `/etc/environment`（6.3），别只改 `~/.bashrc` |
 | 远程终端 `curl ipinfo.io` 不是目标地区 | 代理没生效 | 回 6.3 重做 |
 | `ps aux \| grep gost` 显示 `socks5://:1080` | 脚本没生效，监听公网 | 立即 stop，查脚本后重启（5.5） |
